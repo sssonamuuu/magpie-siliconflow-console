@@ -76,6 +76,18 @@ magpie provider test siliconflow-console
 
 到期时间用 `expiresAt`（毫秒时间戳），按本机时区显示日历日；2100 年那种表示“永不过期”，不显示到期日。
 
+## 模型列表也不是写死的
+
+登录后每次刷新都现查：
+
+| 内容 | 来源 |
+|---|---|
+| 有哪些模型 | `GET https://api.siliconflow.cn/v1/models`（这个账号实际能调的 id） |
+| 上下文 / 输出上限 / 价格 / 推理 / 多模态 | magpie 自带的厂商目录 `~/.cache/magpie/models.json` 里 `siliconflow` 那一段 |
+| 目录里没有的新模型 | 只显示 id，不编造上限和价格 |
+
+目录匹配做了大小写兜底（`canonical_model_id` 也参与匹配），所以厂商改大小写不会掉元信息。接口失败时保留上一次的列表，不会把模型清空。
+
 ## 已知限制
 
 - **登录态会过期**。cookie 失效时 magpie 会把账号标成“需要重新登录”，再跑一次 `magpie plugin login siliconflow-console`，窗口里通常已经登录着，秒过。

@@ -12,19 +12,10 @@ import { cardOf } from "./lib/card.mjs"
 import { login } from "./lib/browser.mjs"
 import { readWallet } from "./lib/console.mjs"
 import { resolveApiKey } from "./lib/keys.mjs"
+import { catalogOf, fetchModelIds, mergeModels } from "./lib/models.mjs"
 
 const PROVIDER = "siliconflow-console"
 const API_BASE = "https://api.siliconflow.cn/v1"
-
-const DEFAULT_MODELS = {
-  "deepseek-ai/DeepSeek-V4.1-Flash": {
-    name: "DeepSeek V4.1 Flash",
-    limit: { context: 1000000, output: 16384 },
-    reasoning: true,
-    tool_call: true,
-    modalities: { input: ["text", "image"] },
-  },
-}
 
 const cookieOf = (auth) => String(auth?.access ?? auth?.cookie ?? auth?.metadata?.cookie ?? "")
 const subjectOf = (auth) => String(auth?.subjectId ?? auth?.metadata?.subjectId ?? "")
@@ -48,7 +39,8 @@ export const SiliconFlowConsolePlugin = async ({ client } = {}) => {
         name: "SiliconFlow 控制台",
         npm: "@ai-sdk/openai-compatible",
         api: API_BASE,
-        models: DEFAULT_MODELS,
+        // 模型表在登录后由 provider.models 现查，不写死。
+        models: {},
       }
     },
 
@@ -153,19 +145,11 @@ export const SiliconFlowConsolePlugin = async ({ client } = {}) => {
         const apiKey = apiKeyOf(auth)
         if (!apiKey) return provider.models
         try {
-          const res = await fetch(`${API_BASE}/models`, { headers: { authorization: `Bearer ${apiKey}` } })
-          if (!res.ok) return provider.models
-          const { data } = await res.json()
-          if (!Array.isArray(data) || data.length === 0) return provider.models
-          const base = provider.models?.["deepseek-ai/DeepSeek-V4.1-Flash"] ?? DEFAULT_MODELS["deepseek-ai/DeepSeek-V4.1-Flash"]
-          return Object.fromEntries(
-            data.map((m) => {
-              const id = String(m?.id ?? "").trim()
-              if (!id) return []
-              return [id, { ...base, id, name: String(m?.name ?? id) }]
-            }).filter((e) => Array.isArray(e) && e.length === 2),
-          )
-        } catch {
+          const ids = await fetchModelIds(apiKey)
+          if (!ids.length) return provider.models
+          return mergeModels(ids, catalogOf("siliconflow"))
+        } catch (err) {
+          log("warn", `模型列表读取失败，保留原列表：${String(err?.message ?? err)}`)
           return provider.models
         }
       },
