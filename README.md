@@ -28,11 +28,32 @@ magpie plugin add ~/Github/magpie-siliconflow-console   # 也可以填 npm 包�
 magpie plugin login siliconflow-console
 ```
 
-登录时会先问一个可选的 API Key（填了就能顺便用这个账号的模型），然后打开一个 Chrome 窗口：
+登录时会先问一个可选的 API Key，然后打开一个 Chrome 窗口：
 
 1. 在窗口里登录 siliconflow.cn（手机号 / 微信都行）；
 2. 登录完成后插件自己会检测到，窗口自动关闭；
 3. 终端打印登录成功。
+
+## API Key 是自动处理的
+
+控制台自 2026-11-28 起不再支持查看已有密钥的明文，所以插件登录时按下面的顺序决定用哪把：
+
+| 顺序 | 情况 | 动作 |
+|---|---|---|
+| 1 | 这次手填了 key | 验证有效就用；无效则继续往下 |
+| 2 | 同账号（subjectId 相同）之前存过 key | 打一次 `GET /v1/models` 验证；**活着就复用，不重复建** |
+| 3 | 都没有，或缓存那把已被删除 | 调 `POST /biz-server/api/v1/apikey/create` 建一把，名字形如 `magpie-<主机4位>-<随机4位>` |
+
+验证用的是公开 API（`/v1/models` 回 2xx 即有效），所以“被删除/被禁用”的情况能及时发现并重建，不会把死 key 存下来。
+
+终端里能看到走了哪条路：
+
+```
+plugin [info]: [siliconflow-console] 复用缓存的 API Key（验证有效）
+plugin [info]: [siliconflow-console] 已创建 API Key：magpie-liao-kx97
+```
+
+> 密钥数量有上限（控制台限制），反复重建到顶时会报错并提示你手动清理；插件不会自动删你的 key。
 
 验证：
 

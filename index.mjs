@@ -11,6 +11,7 @@
 import { cardOf } from "./lib/card.mjs"
 import { login } from "./lib/browser.mjs"
 import { readWallet } from "./lib/console.mjs"
+import { resolveApiKey } from "./lib/keys.mjs"
 
 const PROVIDER = "siliconflow-console"
 const API_BASE = "https://api.siliconflow.cn/v1"
@@ -75,11 +76,19 @@ export const SiliconFlowConsolePlugin = async ({ client } = {}) => {
               method: "auto",
               async callback() {
                 let result
+                let key
                 try {
                   result = await login({
                     signal,
                     log,
                     browserPath: process.env.MAGPIE_SILICONFLOW_BROWSER,
+                  })
+                  // 有缓存且还活着就复用；否则用这次手填的；再没有就建一把。
+                  key = await resolveApiKey({
+                    cookie: result.cookie,
+                    subjectId: result.subjectId,
+                    provided: apiKey,
+                    log,
                   })
                 } catch (err) {
                   return { type: "failed", error: String(err?.message ?? err).slice(0, 500) }
@@ -89,7 +98,8 @@ export const SiliconFlowConsolePlugin = async ({ client } = {}) => {
                   access: result.cookie,
                   subjectId: result.subjectId,
                   accountId: result.subjectId,
-                  ...(apiKey ? { apiKey } : {}),
+                  apiKey: key.key,
+                  keySource: key.source,
                   expires: 0,
                 }
               },
