@@ -111,7 +111,7 @@ MAGPIE_SILICONFLOW_BROWSER=/path/to/chrome MAGPIE_SILICONFLOW_PROFILE=/tmp/sf-pr
   magpie plugin login siliconflow-console   # 换浏览器 / 换 profile
 ```
 
-要改卡片样式就改 `lib/card.mjs`：`windows[]` 里 `aside: true` 的行是明细行，`used` 是百分比（进度条），`display` 是一行文字，`runsOutAt`/`runsOut` 用来表达“到期就没了”（而不是 `resetsAt` 那种“会重置”）。
+要改卡片样式就改 `lib/card.mjs`：每张代金券是一条 `windows[]`，给的是 `used`（百分比）/ `amount`（已用）/ `limit`（面额）/ `unit`（元），**不写 `display`**——这样 magpie 会自己画进度条。到期用 `runsOutAt`/`runsOut` 表达“用不完就没了”，不是 `resetsAt` 那种“会重置”。余额充过值时也会多一条「余额」窗口，`amount` 是已花、`limit` 是累计充值。
 
 ## 卸载
 
