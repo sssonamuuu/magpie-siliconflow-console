@@ -28,11 +28,14 @@ magpie plugin add ~/Github/magpie-siliconflow-console   # 也可以填 npm 包�
 magpie plugin login siliconflow-console
 ```
 
-登录时会先问一个可选的 API Key，然后打开一个 Chrome 窗口：
+登录有两个入口（在 magpie 里是两个按钮，终端里是 `magpie plugin login siliconflow-console "<方法名>"`）：
 
-1. 在窗口里登录 siliconflow.cn（手机号 / 微信都行）；
-2. 登录完成后插件自己会检测到，窗口自动关闭；
-3. 终端打印登录成功。
+| 方法 | 用什么时候 | 浏览器 |
+|---|---|---|
+| **登录 / 重新登录（复用已有浏览器）** | 第一次登录，或给同一个账号续期 | 复用同一个 profile 和已经打开的窗口，登录后窗口留着 |
+| **添加另一个账号（全新浏览器）** | 要加第二个账号 | 开一个独立 profile 的新窗口，成功后关掉 |
+
+不需要填 `sk-`：API Key 由插件自己创建或复用（见下节）。窗口会一直留着，所以再登录时通常一两秒就完成，不用重新输密码。
 
 ## API Key 是自动处理的
 
@@ -63,6 +66,10 @@ magpie provider test siliconflow-console
 ```
 
 在 magpie 应用里，插件页上的这个供应商行会显示余额和每张代金券的「剩 / 总额 · 到期日」。
+
+## 账号显示名
+
+账号名取自控制台的 `/iam-server/api/v1/my/info`，格式是 **昵称-手机号**（例如 `拾肆-18190840763`），和 magpie 里其他供应商一个样式。读不到资料时才退回 subjectId。
 
 ## 数据来源与换算
 

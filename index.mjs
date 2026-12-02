@@ -9,9 +9,9 @@
 // https://api.siliconflow.cn/v1；不填就只看余额。
 
 import { cardOf } from "./lib/card.mjs"
-import { login } from "./lib/browser.mjs"
+import { login, profileDir } from "./lib/browser.mjs"
 import { readWallet } from "./lib/console.mjs"
-import { resolveApiKey } from "./lib/keys.mjs"
+import { accountNameOf, resolveApiKey } from "./lib/keys.mjs"
 import { catalogOf, fetchModelIds, mergeModels } from "./lib/models.mjs"
 
 const PROVIDER = "siliconflow-console"
@@ -22,6 +22,52 @@ const subjectOf = (auth) => String(auth?.subjectId ?? auth?.metadata?.subjectId 
 const apiKeyOf = (auth) => String(auth?.apiKey ?? auth?.metadata?.apiKey ?? "")
 
 const expired = () => Object.assign(new Error("SiliconFlow 控制台登录已失效，请重新登录"), { signIn: "expired" })
+
+
+/** 一次登录尝试：登录控制台 → 拿/建 API Key → 取账号名。 */
+function makeMethod({ label, instructions, keepOpen, fresh, log }) {
+  return {
+    type: "oauth",
+    label,
+    async authorize(_inputs, { signal } = {}) {
+      return {
+        instructions,
+        method: "auto",
+        async callback() {
+          let result
+          let key
+          let accountId
+          try {
+            result = await login({
+              signal,
+              log,
+              keepOpen,
+              profile: fresh ? `${profileDir()}-${Math.random().toString(36).slice(2, 7)}` : undefined,
+              browserPath: process.env.MAGPIE_SILICONFLOW_BROWSER,
+            })
+            key = await resolveApiKey({
+              cookie: result.cookie,
+              subjectId: result.subjectId,
+              log,
+            })
+            accountId = await accountNameOf(result.cookie, result.subjectId)
+          } catch (err) {
+            return { type: "failed", error: String(err?.message ?? err).slice(0, 500) }
+          }
+          return {
+            type: "success",
+            access: result.cookie,
+            subjectId: result.subjectId,
+            accountId,
+            apiKey: key.key,
+            keySource: key.source,
+            expires: 0,
+          }
+        },
+      }
+    },
+  }
+}
 
 export const SiliconFlowConsolePlugin = async ({ client } = {}) => {
   const log = (level, message) => {
@@ -47,57 +93,23 @@ export const SiliconFlowConsolePlugin = async ({ client } = {}) => {
     auth: {
       provider: PROVIDER,
       methods: [
-        {
-          type: "oauth",
-          label: "浏览器登录 SiliconFlow（看余额与代金券）",
-          prompts: [
-            {
-              type: "password",
-              key: "apiKey",
-              message: "API Key（可选：填了就用这个账号的模型，不填只看余额）",
-              placeholder: "sk-…",
-            },
-          ],
-          async authorize(inputs, { signal } = {}) {
-            const apiKey = String(inputs?.apiKey ?? "").trim()
-            // magpie 的 oauth 方式要求 authorize 先回“怎么登录”，真正的结果由
-            // callback 交回；直接回 success 会被当成“没给出完成登录的东西”。
-            return {
-              instructions:
-                "会弹出一个专用的 Chrome 窗口：在里面登录 siliconflow.cn（手机或微信都行），登录后窗口自己关掉，凭据会保存在插件的 profile 里。",
-              method: "auto",
-              async callback() {
-                let result
-                let key
-                try {
-                  result = await login({
-                    signal,
-                    log,
-                    browserPath: process.env.MAGPIE_SILICONFLOW_BROWSER,
-                  })
-                  // 有缓存且还活着就复用；否则用这次手填的；再没有就建一把。
-                  key = await resolveApiKey({
-                    cookie: result.cookie,
-                    subjectId: result.subjectId,
-                    provided: apiKey,
-                    log,
-                  })
-                } catch (err) {
-                  return { type: "failed", error: String(err?.message ?? err).slice(0, 500) }
-                }
-                return {
-                  type: "success",
-                  access: result.cookie,
-                  subjectId: result.subjectId,
-                  accountId: result.subjectId,
-                  apiKey: key.key,
-                  keySource: key.source,
-                  expires: 0,
-                }
-              },
-            }
-          },
-        },
+        // 默认：复用同一个浏览器 profile / 已经打开的窗口。重新登录同一个账号走这条。
+        makeMethod({
+          label: "登录 / 重新登录（复用已有浏览器）",
+          keepOpen: true,
+          instructions:
+            "会复用插件的浏览器窗口（没有就打开一个）：在里面登录 siliconflow.cn，登录后窗口留着，下次登录直接用它。",
+          log,
+        }),
+        // 加第二个账号：换一个全新 profile，避免和已登录的账号串。
+        makeMethod({
+          label: "添加另一个账号（全新浏览器）",
+          keepOpen: false,
+          fresh: true,
+          instructions:
+            "会打开一个全新的浏览器窗口（独立 profile）：在里面登录另一个 siliconflow.cn 账号，成功后窗口自动关闭。",
+          log,
+        }),
       ],
 
       async loader(getAuth) {
