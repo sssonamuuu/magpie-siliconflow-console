@@ -82,7 +82,7 @@ export const SiliconFlowConsolePlugin = async ({ client } = {}) => {
     config: async (cfg) => {
       cfg.provider ??= {}
       cfg.provider[PROVIDER] ??= {
-        name: "SiliconFlow 控制台",
+        name: "硅基流动（SiliconFlow）",
         npm: "@ai-sdk/openai-compatible",
         api: API_BASE,
         // 模型表在登录后由 provider.models 现查，不写死。

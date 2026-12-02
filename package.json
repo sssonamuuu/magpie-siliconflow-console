@@ -18,7 +18,7 @@
   ],
   "license": "MIT",
   "magpie": {
-    "name": "SiliconFlow 控制台",
+    "name": "硅基流动（SiliconFlow）",
     "maxConcurrency": 4,
     "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iNyIgZmlsbD0iIzEwMWEyYiIvPjxwYXRoIGQ9Ik0yNCAxMS41YTEwIDEwIDAgMCAwLTE1LjIgOC40IiBmaWxsPSJub25lIiBzdHJva2U9IiM2YzVjZTciIHN0cm9rZS13aWR0aD0iMi42IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cGF0aCBkPSJNOCAyMC41YTEwIDEwIDAgMCAwIDE1LjItOC40IiBmaWxsPSJub25lIiBzdHJva2U9IiMzZGI5ZmYiIHN0cm9rZS13aWR0aD0iMi42IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4="
   },
