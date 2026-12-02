@@ -1,0 +1,15 @@
+{
+  "name": "magpie-siliconflow-console",
+  "version": "0.1.0",
+  "description": "Magpie plugin: SiliconFlow balance and voucher expiries through a dedicated browser sign-in (the public API key has no balance endpoint since /v1/user/info was retired)",
+  "type": "module",
+  "main": "./index.mjs",
+  "files": ["index.mjs", "lib", "README.md"],
+  "keywords": ["magpie", "opencode-plugin", "siliconflow", "siliconflow-plugin"],
+  "license": "MIT",
+  "magpie": {
+    "name": "SiliconFlow 控制台",
+    "maxConcurrency": 4,
+    "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iNyIgZmlsbD0iIzEwMWEyYiIvPjxwYXRoIGQ9Ik0yNCAxMS41YTEwIDEwIDAgMCAwLTE1LjIgOC40IiBmaWxsPSJub25lIiBzdHJva2U9IiM2YzVjZTciIHN0cm9rZS13aWR0aD0iMi42IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cGF0aCBkPSJNOCAyMC41YTEwIDEwIDAgMCAwIDE1LjItOC40IiBmaWxsPSJub25lIiBzdHJva2U9IiMzZGI5ZmYiIHN0cm9rZS13aWR0aD0iMi42IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4="
+  }
+}
