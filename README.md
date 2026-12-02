@@ -69,7 +69,7 @@ magpie provider test siliconflow-console
 
 ## 账号显示名
 
-账号名取自控制台的 `/iam-server/api/v1/my/info`，格式是 **昵称-手机号**（例如 `拾肆-18190840763`），和 magpie 里其他供应商一个样式。读不到资料时才退回 subjectId。
+账号名取自控制台的 `/iam-server/api/v1/my/info`，用**打码手机号**：前三 + `****` + 后四（例如 `181****0763`）。没有手机号时退回昵称，再读不到才用 subjectId。
 
 ## 数据来源与换算
 
