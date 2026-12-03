@@ -37,6 +37,23 @@ magpie plugin login siliconflow-console
 
 不需要填 `sk-`：API Key 由插件自己创建或复用（见下节）。窗口会一直留着，所以再登录时通常一两秒就完成，不用重新输密码。
 
+## 服务器 / 没有浏览器怎么办
+
+浏览器登录需要本机有 Chromium，纯服务器上用不了。这时选 **「手动填写（服务器 / 无浏览器）」**，填三项：
+
+| 字段 | 从哪来 |
+|---|---|
+| API Key | `sk-…`，**可留空**；留空会用下面的 Cookie 自动建一把 |
+| 控制台 Cookie | 浏览器里登录 cloud.siliconflow.cn → F12 → Network → 任一 `walletd-server` 请求 → Request Headers → `Cookie` 整串复制 |
+| x-subject-id | 同一个请求的 Request Headers 里，`x-subject-id: …`（10 位左右） |
+
+插件会先用 Cookie + x-subject-id 调一次钱包接口验证：
+
+- 通过 → 存下来，之后额度、代金券照常显示；
+- 不通过 → 直接报错，不会存坏数据（退出登录、改密码后 Cookie 会失效，重新复制即可）。
+
+> API Key 填了的话会先验证 `/v1/models`，不通过就报错；留空则自动创建并把明文存进 `plugin-auth.json`。
+
 ## API Key 是自动处理的
 
 控制台自 2026-11-28 起不再支持查看已有密钥的明文，所以插件登录时按下面的顺序决定用哪把：
