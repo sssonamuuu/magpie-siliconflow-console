@@ -10,8 +10,8 @@
 
 import { cardOf } from "./lib/card.mjs"
 import { login, profileDir } from "./lib/browser.mjs"
-import { readWallet } from "./lib/console.mjs"
-import { accountNameOf, resolveApiKey } from "./lib/keys.mjs"
+import { peek, readWallet } from "./lib/console.mjs"
+import { accountNameOf, createApiKey, keyName, probeApiKey, resolveApiKey } from "./lib/keys.mjs"
 import { catalogOf, fetchModelIds, mergeModels } from "./lib/models.mjs"
 
 const PROVIDER = "siliconflow-console"
@@ -19,7 +19,7 @@ const API_BASE = "https://api.siliconflow.cn/v1"
 
 const cookieOf = (auth) => String(auth?.access ?? auth?.cookie ?? auth?.metadata?.cookie ?? "")
 const subjectOf = (auth) => String(auth?.subjectId ?? auth?.metadata?.subjectId ?? "")
-const apiKeyOf = (auth) => String(auth?.apiKey ?? auth?.metadata?.apiKey ?? "")
+const apiKeyOf = (auth) => String(auth?.apiKey ?? auth?.key ?? auth?.metadata?.apiKey ?? "")
 
 const expired = () => Object.assign(new Error("SiliconFlow 控制台登录已失效，请重新登录"), { signIn: "expired" })
 
@@ -101,6 +101,54 @@ export const SiliconFlowConsolePlugin = async ({ client } = {}) => {
             "会复用插件的浏览器窗口（没有就打开一个）：在里面登录 siliconflow.cn，登录后窗口留着，下次登录直接用它。",
           log,
         }),
+        // 服务器 / 无浏览器：手动填 API Key + 控制台 Cookie + x-subject-id。
+        {
+          type: "api",
+          label: "手动填写（服务器 / 无浏览器）",
+          prompts: [
+            {
+              type: "password",
+              key: "apiKey",
+              message: "API Key（sk-…，可留空；留空会用 Cookie 自动建一把）",
+              placeholder: "sk-…",
+            },
+            {
+              type: "password",
+              key: "cookie",
+              message: "控制台 Cookie（浏览器 F12 → Network → 任一 walletd-server 请求 → Request Headers → Cookie）",
+            },
+            {
+              type: "text",
+              key: "subjectId",
+              message: "x-subject-id（同一个请求的 Request Headers 里，形如 l26vymjjjh）",
+            },
+          ],
+          async authorize(inputs) {
+            const cookie = String(inputs?.cookie ?? "").trim()
+            const subjectId = String(inputs?.subjectId ?? "").trim()
+            const typed = String(inputs?.apiKey ?? "").trim()
+            if (!cookie || !subjectId) {
+              return { type: "failed", error: "Cookie 和 x-subject-id 两项都要填" }
+            }
+            const probe = await peek(cookie, subjectId)
+            if (!(probe.ok && probe.body?.data?.financialInfo)) {
+              return {
+                type: "failed",
+                error: `Cookie 或 x-subject-id 不可用（HTTP ${probe.status}）。请在已登录的控制台里重新复制一次；改过密码或退出登录后 Cookie 会失效。`,
+              }
+            }
+            let key = typed
+            if (key) {
+              if (!(await probeApiKey(key))) {
+                return { type: "failed", error: "这个 API Key 验证失败（/v1/models 拒绝），检查是否被删除或复制不全" }
+              }
+            } else {
+              key = (await createApiKey(cookie, subjectId, keyName())).key
+            }
+            const accountId = await accountNameOf(cookie, subjectId)
+            return { type: "success", key, accountId, cookie, subjectId, metadata: { cookie, subjectId, accountId } }
+          },
+        },
         // 加第二个账号：换一个全新 profile，避免和已登录的账号串。
         makeMethod({
           label: "添加另一个账号（全新浏览器）",
