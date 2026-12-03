@@ -146,9 +146,14 @@ export const SiliconFlowConsolePlugin = async ({ client } = {}) => {
               key = (await createApiKey(cookie, subjectId, keyName())).key
             }
             const accountId = await accountNameOf(cookie, subjectId)
-            // 用 oauth 形状存：api 方式会把槽位显示成“API key …xxxx”，
-            // 而且同账号第二次登录会另起一个槽，额度卡里就重复了。
-            return { type: "oauth", access: cookie, subjectId, accountId, apiKey: key, expires: 0 }
+            // api 方式：登录结果原样存进槽位，key 字段放 API Key，
+            // Cookie / subjectId 放 metadata——magpie 对 api 方式的返回值就是这个形状，
+            // 回 oauth 会被它当成“没给出可保存的东西”。
+            return {
+              type: "success",
+              key,
+              metadata: { apiKey: key, cookie, subjectId, accountId },
+            }
           },
         },
         // 加第二个账号：换一个全新 profile，避免和已登录的账号串。
