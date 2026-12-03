@@ -11,7 +11,7 @@
 import { cardOf } from "./lib/card.mjs"
 import { login, profileDir } from "./lib/browser.mjs"
 import { peek, readWallet } from "./lib/console.mjs"
-import { accountNameOf, createApiKey, keyName, probeApiKey, resolveApiKey } from "./lib/keys.mjs"
+import { accountNameOf, accountProfiles, createApiKey, keyName, probeApiKey, resolveApiKey } from "./lib/keys.mjs"
 import { catalogOf, fetchModelIds, mergeModels } from "./lib/models.mjs"
 
 const PROVIDER = "siliconflow-console"
@@ -25,11 +25,32 @@ const expired = () => Object.assign(new Error("SiliconFlow 控制台登录已失
 
 
 /** 一次登录尝试：登录控制台 → 拿/建 API Key → 取账号名。 */
-function makeMethod({ label, instructions, keepOpen, fresh, log }) {
+function makeMethod({ label, instructions, keepOpen, fresh, askAccount, log }) {
+  const prompts = askAccount
+    ? [
+        {
+          type: "text",
+          key: "account",
+          message: "要续哪个账号？（手机号后 4 位或昵称，可留空＝复用当前窗口里登着的那个）",
+        },
+      ]
+    : undefined
   return {
     type: "oauth",
     label,
-    async authorize(_inputs, { signal } = {}) {
+    ...(prompts ? { prompts } : {}),
+    async authorize(inputs, { signal } = {}) {
+      const query = String(inputs?.account ?? "").trim()
+      let profile
+      if (askAccount && query) {
+        const known = accountProfiles()
+        const hit = known.find((a) => a.accountId.includes(query))
+        if (!hit) {
+          const names = known.map((a) => a.accountId).join("、") || "(还没有已登录的账号)"
+          return { type: "failed", error: `没找到包含「${query}」的账号。已有：${names}` }
+        }
+        profile = hit.profile
+      }
       return {
         instructions,
         method: "auto",
@@ -42,7 +63,7 @@ function makeMethod({ label, instructions, keepOpen, fresh, log }) {
               signal,
               log,
               keepOpen,
-              profile: fresh ? `${profileDir()}-${Math.random().toString(36).slice(2, 7)}` : undefined,
+              profile: fresh ? `${profileDir()}-${Math.random().toString(36).slice(2, 7)}` : profile,
               browserPath: process.env.MAGPIE_SILICONFLOW_BROWSER,
             })
             key = await resolveApiKey({
@@ -61,7 +82,9 @@ function makeMethod({ label, instructions, keepOpen, fresh, log }) {
             accountId,
             apiKey: key.key,
             keySource: key.source,
-            expires: 0,
+            // 控制台 cookie 到期时间（毫秒），magpie 据此在到期前提醒
+            expires: result.expires || 0,
+            profile: result.profile,
           }
         },
       }
@@ -97,6 +120,7 @@ export const SiliconFlowConsolePlugin = async ({ client } = {}) => {
         makeMethod({
           label: "登录 / 重新登录（复用已有浏览器）",
           keepOpen: true,
+          askAccount: true,
           instructions:
             "会复用插件的浏览器窗口（没有就打开一个）：在里面登录 siliconflow.cn，登录后窗口留着，下次登录直接用它。",
           log,
@@ -152,6 +176,7 @@ export const SiliconFlowConsolePlugin = async ({ client } = {}) => {
                   key = (await createApiKey(cookie, subjectId, keyName())).key
                 }
                 const accountId = await accountNameOf(cookie, subjectId)
+                // 手动方式没有浏览器 profile，也不知道 cookie 到期时间
                 return { type: "success", access: cookie, subjectId, accountId, apiKey: key, expires: 0 }
               },
             }
@@ -183,24 +208,30 @@ export const SiliconFlowConsolePlugin = async ({ client } = {}) => {
         }
       },
 
-      // magpie 自己的钩子：账号卡片的余额与代金券
+      // magpie 自己的钩子：账号卡片的余额与代金券。
+      // 注意：控制台 Cookie 过期只影响“读额度”，API Key 还能照常调模型，
+      // 所以这里绝不抛 signIn: expired —— 否则 magpie 会把账号停掉，聊天也跟着断。
       async usage(getAuth) {
         const auth = await getAuth()
         const cookie = cookieOf(auth)
         const subjectId = subjectOf(auth)
+        const note = "控制台登录已过期，读不到额度；模型调用不受影响。重新登录一次即可恢复。"
         if (!cookie || !subjectId) {
-          return { plan: "SiliconFlow 账户", windows: [], error: "还没有登录控制台", signIn: "expired" }
+          return { plan: "SiliconFlow 账户", windows: [], error: "还没有登录控制台", signIn: "kept" }
         }
         const { balance, vouchers } = await readWallet(cookie, subjectId)
         const unauthorized = [balance, vouchers].some((r) => r.status === 401 || r.status === 403)
         const notJson = [balance, vouchers].filter((r) => r.json === false).length
-        // 没登录时网关回的是 SPA 的 HTML：两份都不是 JSON 就是登录态没了。
-        if (unauthorized || notJson === 2) throw expired()
+        // 没登录时网关回的是 SPA 的 HTML：两份都不是 JSON 就是会话没了。
+        if (unauthorized || notJson === 2) {
+          return { plan: "SiliconFlow 账户", windows: [], error: note, signIn: "kept" }
+        }
         if (!balance.ok && !vouchers.ok) {
           return {
             plan: "SiliconFlow 账户",
             windows: [],
-            error: `控制台拒绝了这次读取（HTTP ${balance.status}）——重新登录一次试试`,
+            error: `控制台拒绝了这次读取（HTTP ${balance.status}）；重新登录一次试试。`,
+            signIn: "kept",
           }
         }
         return cardOf({ balance, vouchers })
