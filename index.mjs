@@ -146,7 +146,9 @@ export const SiliconFlowConsolePlugin = async ({ client } = {}) => {
               key = (await createApiKey(cookie, subjectId, keyName())).key
             }
             const accountId = await accountNameOf(cookie, subjectId)
-            return { type: "success", key, accountId, cookie, subjectId, metadata: { cookie, subjectId, accountId } }
+            // 用 oauth 形状存：api 方式会把槽位显示成“API key …xxxx”，
+            // 而且同账号第二次登录会另起一个槽，额度卡里就重复了。
+            return { type: "oauth", access: cookie, subjectId, accountId, apiKey: key, expires: 0 }
           },
         },
         // 加第二个账号：换一个全新 profile，避免和已登录的账号串。
