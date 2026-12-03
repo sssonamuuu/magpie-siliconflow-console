@@ -102,8 +102,10 @@ export const SiliconFlowConsolePlugin = async ({ client } = {}) => {
           log,
         }),
         // 服务器 / 无浏览器：手动填 API Key + 控制台 Cookie + x-subject-id。
+        // 用 oauth 形状（带 prompts + callback）而不是 api 形状：magpie 只有在 oauth
+        // 方式里才认 accountId，否则同一个账号会多出一个槽、额度卡重复。
         {
-          type: "api",
+          type: "oauth",
           label: "手动填写（服务器 / 无浏览器）",
           prompts: [
             {
@@ -120,39 +122,38 @@ export const SiliconFlowConsolePlugin = async ({ client } = {}) => {
             {
               type: "text",
               key: "subjectId",
-              message: "x-subject-id（同一个请求的 Request Headers 里，形如 l26vymjjjh）",
+              message: "x-subject-id（同一个请求的 Request Headers 里）",
             },
           ],
           async authorize(inputs) {
             const cookie = String(inputs?.cookie ?? "").trim()
             const subjectId = String(inputs?.subjectId ?? "").trim()
             const typed = String(inputs?.apiKey ?? "").trim()
-            if (!cookie || !subjectId) {
-              return { type: "failed", error: "Cookie 和 x-subject-id 两项都要填" }
-            }
-            const probe = await peek(cookie, subjectId)
-            if (!(probe.ok && probe.body?.data?.financialInfo)) {
-              return {
-                type: "failed",
-                error: `Cookie 或 x-subject-id 不可用（HTTP ${probe.status}）。请在已登录的控制台里重新复制一次；改过密码或退出登录后 Cookie 会失效。`,
-              }
-            }
-            let key = typed
-            if (key) {
-              if (!(await probeApiKey(key))) {
-                return { type: "failed", error: "这个 API Key 验证失败（/v1/models 拒绝），检查是否被删除或复制不全" }
-              }
-            } else {
-              key = (await createApiKey(cookie, subjectId, keyName())).key
-            }
-            const accountId = await accountNameOf(cookie, subjectId)
-            // api 方式：登录结果原样存进槽位，key 字段放 API Key，
-            // Cookie / subjectId 放 metadata——magpie 对 api 方式的返回值就是这个形状，
-            // 回 oauth 会被它当成“没给出可保存的东西”。
             return {
-              type: "success",
-              key,
-              metadata: { apiKey: key, cookie, subjectId, accountId },
+              instructions: "正在校验 Cookie 与 API Key…",
+              method: "auto",
+              async callback() {
+                if (!cookie || !subjectId) {
+                  return { type: "failed", error: "Cookie 和 x-subject-id 两项都要填" }
+                }
+                const probe = await peek(cookie, subjectId)
+                if (!(probe.ok && probe.body?.data?.financialInfo)) {
+                  return {
+                    type: "failed",
+                    error: `Cookie 或 x-subject-id 不可用（HTTP ${probe.status}）。在已登录的控制台里重新复制一次；退出登录或改密码后 Cookie 会失效。`,
+                  }
+                }
+                let key = typed
+                if (key) {
+                  if (!(await probeApiKey(key))) {
+                    return { type: "failed", error: "这个 API Key 验证失败（/v1/models 拒绝），检查是否被删除或复制不全" }
+                  }
+                } else {
+                  key = (await createApiKey(cookie, subjectId, keyName())).key
+                }
+                const accountId = await accountNameOf(cookie, subjectId)
+                return { type: "success", access: cookie, subjectId, accountId, apiKey: key, expires: 0 }
+              },
             }
           },
         },
